@@ -1,0 +1,457 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'superpubesmaster@gmail.com';
+    }
+
+    // Validation Blueprints
+    function isValidUser(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'plan',
+          'creditBalanceMicrodollars', 'monthlyTokenAllowance', 'monthlyTokensUsed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'plan',
+          'creditBalanceMicrodollars', 'monthlyTokenAllowance', 'monthlyTokensUsed',
+          'promoCode', 'promoExpiresAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.plan is string
+        && data.plan in ['developer', 'pro', 'team']
+        && data.creditBalanceMicrodollars is int
+        && data.creditBalanceMicrodollars >= 0
+        && data.creditBalanceMicrodollars <= 100000000000
+        && data.monthlyTokenAllowance is int
+        && data.monthlyTokenAllowance >= 0
+        && data.monthlyTokenAllowance <= 1000000000
+        && data.monthlyTokensUsed is int
+        && data.monthlyTokensUsed >= 0
+        && data.monthlyTokensUsed <= 1000000000
+        && (!('promoCode' in data) || data.promoCode == null || (data.promoCode is string && data.promoCode.size() <= 64))
+        && (!('promoExpiresAt' in data) || data.promoExpiresAt == null || data.promoExpiresAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromo(data, promoId) {
+      return data.keys().hasAll([
+          'id', 'plan', 'durationDays', 'maxClaims', 'claimedCount',
+          'claimedByUid', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'plan', 'durationDays', 'maxClaims', 'claimedCount',
+          'claimedByUid', 'status', 'claimedAt', 'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == promoId
+        && data.id == 'first_year_free'
+        && data.plan is string
+        && data.plan == 'pro'
+        && data.durationDays is int
+        && data.durationDays == 365
+        && data.maxClaims is int
+        && data.maxClaims == 1
+        && data.claimedCount is int
+        && data.claimedCount >= 0
+        && data.claimedCount <= 1
+        && data.claimedByUid is string
+        && data.claimedByUid.size() <= 128
+        && data.status is string
+        && data.status in ['open', 'claimed']
+        && (!('claimedAt' in data) || data.claimedAt is timestamp)
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'description', 'environment', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'description', 'environment', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == projectId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 64
+        && data.description is string
+        && data.description.size() <= 240
+        && data.environment is string
+        && data.environment in ['production', 'development']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApiKey(data, keyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'name', 'keyPrefix', 'keyHash',
+          'environment', 'allowedModels', 'rpmLimit', 'status',
+          'requestCount', 'totalTokens', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'name', 'keyPrefix', 'keyHash',
+          'environment', 'allowedModels', 'rpmLimit', 'status',
+          'requestCount', 'totalTokens', 'lastUsedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == keyId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.projectId is string
+        && isValidId(data.projectId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 64
+        && data.keyPrefix is string
+        && data.keyPrefix.size() >= 8
+        && data.keyPrefix.size() <= 48
+        && data.keyHash is string
+        && data.keyHash.size() == 64
+        && data.keyHash.matches('^[a-f0-9]{64}$')
+        && data.environment is string
+        && data.environment in ['production', 'development']
+        && data.allowedModels is list
+        && data.allowedModels.size() >= 1
+        && data.allowedModels.size() <= 2
+        && data.allowedModels[0] is string
+        && data.allowedModels.hasOnly(['gemini-4-hydrogen', 'gemini-3.1-flash-lite'])
+        && data.rpmLimit is int
+        && data.rpmLimit >= 1
+        && data.rpmLimit <= 1000
+        && data.status is string
+        && data.status in ['active', 'paused', 'revoked']
+        && data.requestCount is int
+        && data.requestCount >= 0
+        && data.totalTokens is int
+        && data.totalTokens >= 0
+        && (!('lastUsedAt' in data) || data.lastUsedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageLog(data, logId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'keyId', 'keyPrefix',
+          'model', 'statusCode', 'promptTokens', 'completionTokens',
+          'totalTokens', 'costMicrodollars', 'latencyMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'keyId', 'keyPrefix',
+          'model', 'statusCode', 'promptTokens', 'completionTokens',
+          'totalTokens', 'costMicrodollars', 'latencyMs', 'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == logId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.projectId is string
+        && isValidId(data.projectId)
+        && data.keyId is string
+        && isValidId(data.keyId)
+        && data.keyPrefix is string
+        && data.keyPrefix.size() >= 8
+        && data.keyPrefix.size() <= 48
+        && data.model is string
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+        && data.statusCode is int
+        && data.statusCode >= 100
+        && data.statusCode <= 599
+        && data.promptTokens is int
+        && data.promptTokens >= 0
+        && data.promptTokens <= 1000000
+        && data.completionTokens is int
+        && data.completionTokens >= 0
+        && data.completionTokens <= 1000000
+        && data.totalTokens is int
+        && data.totalTokens >= 0
+        && data.totalTokens <= 2000000
+        && data.costMicrodollars is int
+        && data.costMicrodollars >= 0
+        && data.costMicrodollars <= 100000000
+        && data.latencyMs is int
+        && data.latencyMs >= 0
+        && data.latencyMs <= 300000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBillingTransaction(data, txId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'kind', 'itemId', 'description',
+          'amountCents', 'creditsDeltaMicrodollars',
+          'squareOrderId', 'squarePaymentId', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'kind', 'itemId', 'description',
+          'amountCents', 'creditsDeltaMicrodollars',
+          'squareOrderId', 'squarePaymentId', 'status', 'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == txId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.kind is string
+        && data.kind in ['credit_pack', 'subscription', 'promo', 'usage_debit']
+        && data.itemId is string
+        && data.itemId.size() >= 1
+        && data.itemId.size() <= 64
+        && data.description is string
+        && data.description.size() >= 1
+        && data.description.size() <= 160
+        && data.amountCents is int
+        && data.amountCents >= 0
+        && data.amountCents <= 10000000
+        && data.creditsDeltaMicrodollars is int
+        && data.creditsDeltaMicrodollars >= -100000000
+        && data.creditsDeltaMicrodollars <= 1000000000
+        && data.squareOrderId is string
+        && data.squareOrderId.size() <= 128
+        && data.squarePaymentId is string
+        && data.squarePaymentId.size() <= 128
+        && data.status is string
+        && data.status in ['completed', 'pending', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    // Users Collection (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().plan == 'developer'
+        && incoming().creditBalanceMicrodollars == 0
+        && incoming().monthlyTokenAllowance == 50000
+        && incoming().monthlyTokensUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && isOwner(existing().uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          ||
+          // Action: Apply Billing Entitlement or Usage Debit
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'plan', 'creditBalanceMicrodollars', 'monthlyTokenAllowance', 'monthlyTokensUsed', 'updatedAt'
+            ])
+          )
+          ||
+          // Action: Atomic First-Customer Promo Claim (verified via getAfter on /promos/first_year_free)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'plan', 'monthlyTokenAllowance', 'promoCode', 'promoExpiresAt', 'updatedAt'
+            ])
+            && incoming().plan == 'pro'
+            && incoming().monthlyTokenAllowance == 2000000
+            && incoming().promoCode == 'FIRST_YEAR_FREE'
+            && incoming().promoExpiresAt is timestamp
+            && getAfter(/databases/$(database)/documents/promos/first_year_free).data.claimedByUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/promos/first_year_free).data.status == 'claimed'
+          )
+          ||
+          // Action: Admin Reset Promo Entitlement
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'plan', 'monthlyTokenAllowance', 'promoCode', 'promoExpiresAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Promo Offers Collection (Atomic First-Customer Claim)
+    match /promos/{promoId} {
+      allow get: if isValidId(promoId) && promoId == 'first_year_free' && isVerifiedUser();
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(promoId)
+        && promoId == 'first_year_free'
+        && isValidPromo(incoming(), promoId)
+        && incoming().status == 'claimed'
+        && incoming().claimedCount == 1
+        && incoming().claimedByUid == request.auth.uid
+        && incoming().claimedAt == request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(promoId)
+        && promoId == 'first_year_free'
+        && isValidPromo(incoming(), promoId)
+        && (
+          (
+            existing().status == 'open'
+            && existing().claimedCount == 0
+            && incoming().status == 'claimed'
+            && incoming().claimedCount == 1
+            && incoming().claimedByUid == request.auth.uid
+            && incoming().claimedAt == request.time
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'claimedCount', 'claimedByUid', 'claimedAt', 'expiresAt', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            isAdmin()
+            && incoming().status == 'open'
+            && incoming().claimedCount == 0
+            && incoming().claimedByUid == ''
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+          )
+        );
+      allow delete: if isAdmin() && isValidId(promoId) && promoId == 'first_year_free';
+    }
+
+    // Projects Collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && isOwner(existing().ownerId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'environment', 'updatedAt']);
+      allow delete: if isValidId(projectId) && isOwner(existing().ownerId);
+    }
+
+    // API Keys Collection
+    match /apiKeys/{keyId} {
+      allow get: if isValidId(keyId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(keyId)
+        && isValidApiKey(incoming(), keyId)
+        && incoming().status == 'active'
+        && incoming().requestCount == 0
+        && incoming().totalTokens == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(keyId)
+        && isValidApiKey(incoming(), keyId)
+        && isOwner(existing().ownerId)
+        && existing().status != 'revoked'
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().keyPrefix == existing().keyPrefix
+        && incoming().keyHash == existing().keyHash
+        && incoming().environment == existing().environment
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Configure Policy / Status
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'allowedModels', 'rpmLimit', 'status', 'updatedAt'])
+          ||
+          // Action: Record Usage Metrics
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['requestCount', 'totalTokens', 'lastUsedAt', 'updatedAt'])
+            && incoming().requestCount >= existing().requestCount
+            && incoming().totalTokens >= existing().totalTokens
+            && (!('lastUsedAt' in incoming()) || incoming().lastUsedAt == request.time)
+          )
+        );
+      allow delete: if isValidId(keyId) && isOwner(existing().ownerId);
+    }
+
+    // Usage Logs Collection (Append-only)
+    match /usageLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidUsageLog(incoming(), logId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/apiKeys/$(incoming().keyId))
+        && get(/databases/$(database)/documents/apiKeys/$(incoming().keyId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Billing Transactions Collection (Append-only)
+    match /billingTransactions/{txId} {
+      allow get: if isValidId(txId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(txId)
+        && isValidBillingTransaction(incoming(), txId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

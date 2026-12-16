@@ -1,0 +1,448 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Developer account profile, subscription tier, promo entitlement, and prepaid credit wallet.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified developer email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Developer display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 500
+        },
+        "plan": {
+          "type": "string",
+          "description": "Monthly subscription tier.",
+          "enum": ["developer", "pro", "team"]
+        },
+        "creditBalanceMicrodollars": {
+          "type": "integer",
+          "description": "Prepaid credit wallet balance in microdollars (1 USD = 1,000,000)."
+        },
+        "monthlyTokenAllowance": {
+          "type": "integer",
+          "description": "Included monthly token quota for the current subscription tier."
+        },
+        "monthlyTokensUsed": {
+          "type": "integer",
+          "description": "Tokens consumed against the monthly tier allowance."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional active promotional code.",
+          "maxLength": 64
+        },
+        "promoExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Expiration timestamp for promotional plan access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "plan",
+        "creditBalanceMicrodollars",
+        "monthlyTokenAllowance",
+        "monthlyTokensUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromoOffer": {
+      "title": "PromoOffer",
+      "description": "Single-claim promotional offer tracking remaining spots and winner UID.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["pro", "team"]
+        },
+        "durationDays": {
+          "type": "integer"
+        },
+        "maxClaims": {
+          "type": "integer"
+        },
+        "claimedCount": {
+          "type": "integer"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "claimed"]
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "plan",
+        "durationDays",
+        "maxClaims",
+        "claimedCount",
+        "claimedByUid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Logical application workspace grouping scoped API keys.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["production", "development"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "description", "environment", "createdAt", "updatedAt"]
+    },
+    "ApiKey": {
+      "title": "ApiKey",
+      "description": "Scoped LLM API key metadata and SHA-256 hash (raw secret is never persisted).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "keyPrefix": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 48
+        },
+        "keyHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["production", "development"]
+        },
+        "allowedModels": {
+          "type": "array",
+          "description": "Allowlisted Gemini model identifiers."
+        },
+        "rpmLimit": {
+          "type": "integer",
+          "description": "Requests per minute cap (1-1000)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "revoked"]
+        },
+        "requestCount": {
+          "type": "integer"
+        },
+        "totalTokens": {
+          "type": "integer"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "name",
+        "keyPrefix",
+        "keyHash",
+        "environment",
+        "allowedModels",
+        "rpmLimit",
+        "status",
+        "requestCount",
+        "totalTokens",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Immutable telemetry entry recorded per LLM gateway call.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "keyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "keyPrefix": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 48
+        },
+        "model": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
+        },
+        "statusCode": {
+          "type": "integer"
+        },
+        "promptTokens": {
+          "type": "integer"
+        },
+        "completionTokens": {
+          "type": "integer"
+        },
+        "totalTokens": {
+          "type": "integer"
+        },
+        "costMicrodollars": {
+          "type": "integer"
+        },
+        "latencyMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "keyId",
+        "keyPrefix",
+        "model",
+        "statusCode",
+        "promptTokens",
+        "completionTokens",
+        "totalTokens",
+        "costMicrodollars",
+        "latencyMs",
+        "createdAt"
+      ]
+    },
+    "BillingTransaction": {
+      "title": "BillingTransaction",
+      "description": "Immutable Square payment, promo grant, subscription upgrade, or usage debit ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["credit_pack", "subscription", "promo", "usage_debit"]
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "amountCents": {
+          "type": "integer"
+        },
+        "creditsDeltaMicrodollars": {
+          "type": "integer"
+        },
+        "squareOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "squarePaymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "pending", "failed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "kind",
+        "itemId",
+        "description",
+        "amountCents",
+        "creditsDeltaMicrodollars",
+        "squareOrderId",
+        "squarePaymentId",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private developer profile, subscription tier, promo status, and prepaid credit wallet."
+    },
+    "/promos/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoOffer" },
+      "description": "Single-claim founding customer promotional offer state."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Developer application workspaces."
+    },
+    "/apiKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/ApiKey" },
+      "description": "Scoped API key hashes and policy configurations."
+    },
+    "/usageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Immutable gateway execution logs and token cost telemetry."
+    },
+    "/billingTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/BillingTransaction" },
+      "description": "Immutable Square billing, promo, and credit ledger entries."
+    }
+  }
+}

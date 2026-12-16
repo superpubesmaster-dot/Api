@@ -1,0 +1,6 @@
+{
+  "name": "Keyloom",
+  "description": "Scoped AI API key management and LLM gateway service for developers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
